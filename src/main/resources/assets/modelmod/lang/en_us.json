@@ -1,0 +1,17 @@
+{
+  "key.modelmod.open": "Open model menu",
+  "key.modelmod.grab": "Grab / drop model",
+  "key.modelmod.freeze": "Freeze / unfreeze",
+  "key.modelmod.forward": "Move away",
+  "key.modelmod.back": "Move closer",
+  "key.modelmod.left": "Move left",
+  "key.modelmod.right": "Move right",
+  "key.modelmod.up": "Move up",
+  "key.modelmod.down": "Move down",
+  "key.modelmod.yaw": "Rotate (yaw)",
+  "key.modelmod.pitch": "Tilt (pitch)",
+  "key.modelmod.roll": "Roll",
+  "key.modelmod.bigger": "Bigger",
+  "key.modelmod.smaller": "Smaller",
+  "key.category.modelmod.main": "Model Dropper"
+}

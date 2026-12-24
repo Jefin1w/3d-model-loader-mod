@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "modelmod",
+  "version": "2.0.0",
+  "name": "Model Dropper",
+  "description": "Drag and drop OBJ models into your world.",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.modelmod.ModelMod"] },
+  "depends": { "minecraft": "~26.3", "java": ">=25", "fabricloader": ">=0.19.5", "fabric-api": "*" }
+}
