@@ -160,7 +160,6 @@ class GlbLoader {
             case "SCALAR" -> 1; case "VEC2" -> 2; case "VEC3" -> 3; default -> 4;
         };
         int count = a.get("count").getAsInt();
-        if (count > 1_000_000) throw new IOException("Model too big");
         int stride = num(view, "byteStride", size * parts);
         int start = num(view, "byteOffset", 0) + num(a, "byteOffset", 0);
         boolean normalized = a.has("normalized") && a.get("normalized").getAsBoolean();

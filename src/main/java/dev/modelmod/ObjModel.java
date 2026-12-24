@@ -18,7 +18,6 @@ public class ObjModel {
         public final List<Vertex[]> triangles = new ArrayList<>();
     }
 
-    private static final int MAX_TRIANGLES = 200_000;
     public final Map<String, Material> materials = new LinkedHashMap<>();
     public float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
     public float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
@@ -68,7 +67,7 @@ public class ObjModel {
 
     /** Adds one triangle. UVs are top-down; a null normal means "compute it". */
     void emit(Material mat, float[][] p, float[][] t, float[][] n) throws IOException {
-        if (++triangleCount > MAX_TRIANGLES) throw new IOException("Model too big (over 200k triangles)");
+        triangleCount++;
         // flat normal for files that have none
         float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
         float bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
