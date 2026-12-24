@@ -74,9 +74,10 @@ public class PlacedModel {
         stack.pushPose();
         // pos is the bottom center; rotate around the middle of the model
         stack.translate(pos.x - cam.x, pos.y - cam.y + half, pos.z - cam.z);
-        stack.mulPose(Axis.YP.rotationDegrees(yaw));
-        stack.mulPose(Axis.XP.rotationDegrees(pitch));
-        stack.mulPose(Axis.ZP.rotationDegrees(roll));
+        stack.mulPose(new org.joml.Matrix4f()
+                .rotateY((float) Math.toRadians(yaw))
+                .rotateX((float) Math.toRadians(pitch))
+                .rotateZ((float) Math.toRadians(roll)));
         stack.scale(scale, scale, scale);
         stack.translate(-(model.minX + model.maxX) / 2, -(model.minY + model.maxY) / 2,
                 -(model.minZ + model.maxZ) / 2);
