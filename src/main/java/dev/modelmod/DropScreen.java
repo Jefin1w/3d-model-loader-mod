@@ -38,7 +38,9 @@ public class DropScreen extends Screen {
         status = "Loading " + obj.getFileName() + "...";
         CompletableFuture.supplyAsync(() -> {
             try {
-                return ObjModel.load(obj);
+                ObjModel loaded = ObjModel.load(obj);
+                loaded.buildLods();
+                return loaded;
             } catch (Exception e) {
                 throw new RuntimeException(e.getMessage(), e);
             }

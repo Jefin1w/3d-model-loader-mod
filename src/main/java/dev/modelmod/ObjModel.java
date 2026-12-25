@@ -16,12 +16,14 @@ public class ObjModel {
         int r = 255, g = 255, b = 255;
         NativeImage image; // null = plain color
         public final List<Vertex[]> triangles = new ArrayList<>();
+        final List<List<Vertex[]>> lods = new ArrayList<>(); // 0 = full detail
     }
 
     public final Map<String, Material> materials = new LinkedHashMap<>();
     public float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
     public float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
     public int triangleCount;
+    private final Map<Path, NativeImage> imageCache = new HashMap<>();
 
     public static ObjModel load(Path obj) throws IOException {
         if (obj.getFileName().toString().toLowerCase().endsWith(".glb")) return GlbLoader.load(obj);
@@ -103,14 +105,49 @@ public class ObjModel {
                 String name = rest(line);
                 if (name.startsWith("-")) name = p[p.length - 1]; // skip map options
                 Path png = mtl.resolveSibling(name.replace('\\', '/'));
-                if (Files.exists(png) && name.toLowerCase().endsWith(".png")) {
+                NativeImage loaded = imageCache.get(png);
+                if (loaded != null) {
+                    current.image = loaded;
+                    current.r = current.g = current.b = 255;
+                } else if (Files.exists(png) && name.toLowerCase().endsWith(".png")) {
                     try (InputStream in = Files.newInputStream(png)) {
                         current.image = NativeImage.read(in);
+                        imageCache.put(png, current.image);
                         current.r = current.g = current.b = 255;
                     }
                 }
             }
         }
+    }
+
+    /** Builds simpler versions by merging nearby vertices. Run off the render thread. */
+    void buildLods() {
+        float longest = Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ));
+        for (Material m : materials.values()) m.lods.add(m.triangles);
+        for (int cells : new int[] {96, 32}) {
+            float cell = Math.max(longest, 1e-6f) / cells;
+            // shared between materials so their edges stay joined
+            Map<Long, Vertex> merged = new HashMap<>();
+            for (Material m : materials.values()) {
+                List<Vertex[]> out = new ArrayList<>();
+                for (Vertex[] t : m.triangles) {
+                    long a = key(t[0], cell), b = key(t[1], cell), c = key(t[2], cell);
+                    if (a == b || b == c || a == c) continue; // collapsed to nothing
+                    out.add(new Vertex[] {snap(merged, a, t[0]), snap(merged, b, t[1]), snap(merged, c, t[2])});
+                }
+                m.lods.add(out);
+            }
+        }
+    }
+
+    private long key(Vertex v, float cell) {
+        long x = (long) ((v.x() - minX) / cell), y = (long) ((v.y() - minY) / cell), z = (long) ((v.z() - minZ) / cell);
+        return x | (y << 20) | (z << 40);
+    }
+
+    private static Vertex snap(Map<Long, Vertex> merged, long key, Vertex v) {
+        Vertex r = merged.computeIfAbsent(key, k -> v);
+        return new Vertex(r.x(), r.y(), r.z(), v.u(), v.v(), v.nx(), v.ny(), v.nz());
     }
 
     private static String rest(String line) {

@@ -19,6 +19,7 @@ import org.joml.Vector3f;
 class GlbLoader {
     private final ObjModel model = new ObjModel();
     private JsonObject json;
+    private final java.util.Map<Integer, NativeImage> imageCache = new java.util.HashMap<>();
     private ByteBuffer bin;
 
     static ObjModel load(Path file) throws IOException {
@@ -118,7 +119,7 @@ class GlbLoader {
                     mat.g = srgb(c[1]);
                     mat.b = srgb(c[2]);
                 }
-                if (texture != null) mat.image = image(texture.get("index").getAsInt());
+                if (texture != null) mat.image = imageCache.computeIfAbsent(texture.get("index").getAsInt(), this::image);
                 model.materials.put("glb" + materialIndex, mat);
             }
 

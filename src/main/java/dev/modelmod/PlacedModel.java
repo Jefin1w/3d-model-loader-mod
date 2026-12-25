@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -23,20 +22,27 @@ public class PlacedModel {
     public float yaw, pitch, roll, size = 2; // size = longest side in blocks
     public boolean frozen, grabbed;
     private final ObjModel model;
-    private final Map<ObjModel.Material, Identifier> textures = new HashMap<>();
+    // materials sharing a texture are drawn together
+    private final Map<Identifier, List<ObjModel.Material>> batches = new LinkedHashMap<>();
 
     private PlacedModel(ObjModel model, Vec3 pos) {
         this.model = model;
         this.pos = pos;
+        Map<NativeImage, Identifier> ids = new HashMap<>(); // null key = plain color
         for (ObjModel.Material mat : model.materials.values()) {
-            NativeImage image = mat.image;
-            if (image == null) {
-                image = new NativeImage(1, 1, false);
-                image.setPixel(0, 0, 0xFFFFFFFF);
+            if (mat.triangles.isEmpty()) continue;
+            Identifier id = ids.get(mat.image);
+            if (id == null) {
+                NativeImage image = mat.image;
+                if (image == null) {
+                    image = new NativeImage(1, 1, false);
+                    image.setPixel(0, 0, 0xFFFFFFFF);
+                }
+                id = Identifier.fromNamespaceAndPath("modelmod", "dyn/" + textureCounter++);
+                Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
+                ids.put(mat.image, id);
             }
-            Identifier id = Identifier.fromNamespaceAndPath("modelmod", "dyn/" + textureCounter++);
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
-            textures.put(mat, id);
+            batches.computeIfAbsent(id, k -> new ArrayList<>()).add(mat);
         }
     }
 
@@ -51,7 +57,7 @@ public class PlacedModel {
 
     public static void remove() {
         if (current == null) return;
-        current.textures.values().forEach(Minecraft.getInstance().getTextureManager()::release);
+        current.batches.keySet().forEach(Minecraft.getInstance().getTextureManager()::release);
         current = null;
     }
 
@@ -80,11 +86,14 @@ public class PlacedModel {
         stack.scale(scale, scale, scale);
         stack.translate(-(model.minX + model.maxX) / 2, -(model.minY + model.maxY) / 2,
                 -(model.minZ + model.maxZ) / 2);
-        for (ObjModel.Material mat : model.materials.values()) {
-            if (mat.triangles.isEmpty()) continue;
-            RenderType type = RenderTypes.entityCutout(textures.get(mat));
-            ctx.submitNodeCollector().submitCustomGeometry(stack, type, (pose, out) -> {
-                for (ObjModel.Vertex[] t : mat.triangles) {
+        // farther away (relative to its size) = simpler version
+        double distance = cam.distanceTo(pos.add(0, half, 0)) / Math.max(size, 1);
+        int lod = distance < 8 ? 0 : distance < 24 ? 1 : 2;
+
+        batches.forEach((texture, materials) -> ctx.submitNodeCollector().submitCustomGeometry(
+                stack, RenderTypes.entityCutout(texture), (pose, out) -> {
+            for (ObjModel.Material mat : materials) {
+                for (ObjModel.Vertex[] t : mat.lods.get(lod)) {
                     // this render type draws quads, so repeat the last corner
                     for (int i = 0; i < 4; i++) {
                         ObjModel.Vertex v = t[Math.min(i, 2)];
@@ -96,8 +105,8 @@ public class PlacedModel {
                                 .setNormal(pose, v.nx(), v.ny(), v.nz());
                     }
                 }
-            });
-        }
+            }
+        }));
         stack.popPose();
     }
 }
